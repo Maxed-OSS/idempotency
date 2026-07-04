@@ -1,0 +1,26 @@
+# idempotency
+
+> Elixir idempotency-key store and Plug for safe retries of financial mutations:
+> a charge, transfer, or ledger posting submitted twice applies exactly once.
+> ETS-backed store with at-most-once apply, cached results, request
+> fingerprinting, and per-entry TTL; a Plug that replays cached responses and
+> rejects key reuse with a different body.
+
+Install: `{:idempotency, "~> 0.1"}` in mix.exs. Elixir ~> 1.16.
+
+## API
+
+- `Idempotency.run(key, fingerprint, fun)` -> `{:ok, result}` | `{:error, :in_progress}` | `{:error, {:conflict, stored}}`.
+- Fingerprint: any term describing the payload (`:erlang.phash2(...)`), or `:any` to skip matching.
+- `Idempotency.Store` options: `:name`, `:ttl_ms` (24h default), `:sweep_ms` (60s default).
+
+## Plug HTTP contract
+
+- `plug Idempotency.Plug, store: ..., header: "idempotency-key", methods: ~w(POST PUT PATCH), ttl_ms: ...` (after a body parser).
+- No key header: pass-through. Replay: cached status+body plus `idempotency-replayed: true`.
+- Same key different body: 422. Same key still in flight: 409.
+
+## Agent notes
+
+- Elixir library only: no CLI, no maxed-mcp tool. Treat 409 as retry-later, 422 as key misuse.
+- Test: `mix deps.get && mix test`. See AGENT.md for the full contract.
